@@ -9,7 +9,10 @@
   <meta name="apple-mobile-web-app-title" content="Весёлый мир">
   <title>Весёлый мир 🌈</title>
   <link rel="manifest" href="manifest.json">
-  <link rel="apple-touch-icon" href="icon-192.png">
+  <!-- айфон берёт иконку отсюда; 180×180 — его родной размер,
+       иначе он масштабирует и края мылятся -->
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="stylesheet" href="assets/styles.css">
 </head>

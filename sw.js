@@ -1,11 +1,12 @@
 /* Service Worker — Весёлый мир */
-var CACHE = 'vesyoliy-mir-v20';
+var CACHE = 'vesyoliy-mir-v21';
 
 /* Ядро: кэшируется при установке обязательно */
 var CORE = [
   './',
   './index.html',
   './manifest.json',
+  './icon-180.png',
   './icon-192.png',
   './icon-512.png',
   './assets/styles.css',
