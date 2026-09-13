@@ -4,16 +4,39 @@ function qsa(sel, fn) {
   for (var i = 0; i < els.length; i++) { fn(els[i]); }
 }
 
+/* Android и iOS запускают синтез речи только если первый вызов
+   случился прямо в обработчике касания. Дальше уже можно и из таймера,
+   поэтому «прогреваем» движок беззвучной фразой по первому жесту. */
+var _speechPrimed = false;
+function primeSpeech() {
+  if (_speechPrimed || !window.speechSynthesis) return;
+  _speechPrimed = true;
+  try {
+    var u = new SpeechSynthesisUtterance('.');
+    u.lang = 'ru-RU';
+    u.volume = 0;
+    speechSynthesis.speak(u);
+  } catch(e) {}
+}
+
 /* iOS: разблокировать AudioContext при первом касании */
 document.addEventListener('touchstart', function unlockCtx() {
   document.removeEventListener('touchstart', unlockCtx);
   try { getCtx(); } catch(e) {}
+  try { primeSpeech(); } catch(e) {}
 }, { passive: true });
 
-/* Остановить всё аудио: клипы + голос */
+/* Остановить всё аудио: клипы + голос.
+   Речь обрываем только если она правда идёт: на iOS «оборвать и тут же
+   сказать» в одном касании глушит новую фразу целиком. */
 function stopAllAudio() {
   try { stopAllClips(); } catch(e) {}
-  try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch(e) {}
+  try {
+    if (window.speechSynthesis &&
+        (speechSynthesis.speaking || speechSynthesis.pending)) {
+      speechSynthesis.cancel();
+    }
+  } catch(e) {}
 }
 
 /* ═══════════════════════════════════════════════════
@@ -95,6 +118,31 @@ function animalSound(id) {
         tone(f, 0.12, 'triangle', 0.32, i * 0.14);
       });
       break;
+    case 'mouse':      /* пи-пи — тонко и коротко */
+      tone(1245, 0.09, 'sine', 0.26);
+      tone(1480, 0.09, 'sine', 0.24, 0.14);
+      break;
+    case 'parrot':     /* скрипучее «попка» */
+      tone(740, 0.13, 'sawtooth', 0.20);
+      tone(988, 0.11, 'sawtooth', 0.18, 0.16);
+      tone(740, 0.13, 'sawtooth', 0.18, 0.32);
+      break;
+    case 'monkey':     /* «у-у-а-а» — скачками вверх-вниз */
+      [523, 784, 587, 880].forEach(function (f, i) {
+        tone(f, 0.11, 'sine', 0.28, i * 0.13);
+      });
+      break;
+    case 'chicken':    /* ко-ко-ко */
+      [392, 349, 392].forEach(function (f, i) {
+        tone(f, 0.1, 'triangle', 0.28, i * 0.16);
+      });
+      break;
+    case 'rooster':    /* ку-ка-ре-ку — восходящее, с протяжным концом */
+      tone(523, 0.16, 'sawtooth', 0.22);
+      tone(659, 0.16, 'sawtooth', 0.22, 0.18);
+      tone(784, 0.2,  'sawtooth', 0.22, 0.36);
+      tone(880, 0.42, 'sawtooth', 0.20, 0.58);
+      break;
   }
 }
 
@@ -114,10 +162,24 @@ function tapSound() {
 ═══════════════════════════════════════════════════ */
 var _speakHeartbeat = null;
 
-function speak(text) {
-  if (!window.speechSynthesis) return;
-  try { speechSynthesis.cancel(); } catch(e) {}
+/* onDone — вызывается, когда фраза договорена (а не когда её начали).
+   Без него звук следующего шага обрывал бы речь на полуслове. */
+function speak(text, onDone) {
+  if (!window.speechSynthesis) { if (onDone) onDone(); return; }
+  /* cancel() вызываем только если реально есть что обрывать: на iOS
+     связка cancel()+speak() в одном тике глушит новую фразу */
+  try {
+    if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
+  } catch(e) {}
   if (_speakHeartbeat) { clearInterval(_speakHeartbeat); _speakHeartbeat = null; }
+
+  var spoken = false;
+  function finished() {
+    if (spoken) return;
+    spoken = true;
+    if (_speakHeartbeat) { clearInterval(_speakHeartbeat); _speakHeartbeat = null; }
+    if (onDone) onDone();
+  }
 
   function doSpeak() {
     try {
@@ -131,11 +193,13 @@ function speak(text) {
       var ruVoice = voices.filter(function(v) { return v.lang && v.lang.startsWith('ru'); })[0];
       if (ruVoice) u.voice = ruVoice;
 
-      u.onend = u.onerror = function() {
-        if (_speakHeartbeat) { clearInterval(_speakHeartbeat); _speakHeartbeat = null; }
-      };
+      u.onend = u.onerror = finished;
 
       speechSynthesis.speak(u);
+
+      /* onend приходит не всегда (особенно на iOS) — подстраховываемся
+         оценкой длительности фразы при rate 0.8 */
+      setTimeout(finished, 900 + text.length * 85);
 
       /* iOS-фикс: SpeechSynthesis «засыпает» через ~15 сек — будим его каждые 10 сек */
       _speakHeartbeat = setInterval(function() {
@@ -220,6 +284,9 @@ function showScreen(id) {
   }
 
   document.getElementById('btn-play').addEventListener('click', function () {
+    /* прогрев обязательно синхронно в самом обработчике — иначе браузер
+       посчитает речь «без участия пользователя» и промолчит */
+    try { primeSpeech(); } catch(e) {}
     try { getCtx(); successSound(); playClip('snd_hello', undefined, 'Привет! Давай играть!'); } catch(e) {}
     showScreen('screen-menu');
   });
@@ -238,6 +305,7 @@ qsa('[data-goto]', function (card) {
     if (target === 'screen-numbers')  resetNumbers();
     if (target === 'screen-shapes')   setTimeout(function() { try { playClip('snd_task_' + TASKS[taskIdx].targetId, undefined, TASKS[taskIdx].text.replace('👇 ', '')); } catch(e){} }, 500);
     if (target === 'screen-puzzles')  initPuzzleSelect();
+    if (target === 'screen-write')  { initWriteSelect(); trSpeakIntro('write'); }
   });
 });
 
@@ -245,10 +313,20 @@ qsa('.btn-back', function (btn) {
   btn.addEventListener('click', function () {
     stopAllAudio();
     tapSound();
-    var fromPuzzlePlay = (btn.id === 'puzzle-play-back');
-    showScreen(fromPuzzlePlay ? 'screen-puzzles' : 'screen-menu');
+    /* Вложенные экраны возвращают на свой экран выбора, остальные — в меню */
+    var back = 'screen-menu';
+    if (btn.id === 'puzzle-play-back') back = 'screen-puzzles';
+    if (btn.id === 'trace-back')     { back = 'screen-write'; trLeave(); }
+    if (btn.id === 'picker-back')      back = 'screen-write';
+    showScreen(back);
   });
 });
+
+/* ── Прописи: кнопки экрана обводки ── */
+document.getElementById('trace-prev').addEventListener('click', trPrev);
+document.getElementById('trace-next').addEventListener('click', trNext);
+document.getElementById('trace-repeat').addEventListener('click', trRepeat);
+document.getElementById('trace-grid').addEventListener('click', trOpenPicker);
 
 /* ── Инициализация экрана выбора пазла ── */
 function initPuzzleSelect() {

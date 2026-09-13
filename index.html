@@ -46,9 +46,13 @@
       <span class="icon icon-text">АБВ</span>
       <span class="label">Буквы</span>
     </div>
-    <div class="menu-card menu-card-wide" data-goto="screen-puzzles">
+    <div class="menu-card" data-goto="screen-puzzles">
       <span class="icon">🧩</span>
       <span class="label">Пазлы</span>
+    </div>
+    <div class="menu-card" data-goto="screen-write">
+      <span class="icon">✏️</span>
+      <span class="label">Пишем</span>
     </div>
   </div>
 </div>
@@ -126,10 +130,48 @@
   </div>
 </div>
 
+<!-- ═══ WRITE — выбор набора прописей ═══ -->
+<div id="screen-write" class="screen">
+  <div class="game-header">
+    <button class="btn-back">←</button>
+    <div class="game-title">✏️ Пишем</div>
+  </div>
+  <div id="write-select-grid" class="write-select-grid"></div>
+</div>
+
+<!-- ═══ PICKER — выбор буквы / цифры / формы ═══ -->
+<div id="screen-picker" class="screen">
+  <div class="game-header">
+    <button class="btn-back" id="picker-back">←</button>
+    <div class="game-title" id="picker-title">Выбирай</div>
+  </div>
+  <div id="picker-grid" class="picker-grid"></div>
+</div>
+
+<!-- ═══ TRACE — обводка ═══ -->
+<div id="screen-trace" class="screen">
+  <div class="game-header">
+    <button class="btn-back" id="trace-back">←</button>
+    <div class="game-title" id="trace-title">Пишем</div>
+    <button class="btn-grid" id="trace-grid" aria-label="Выбрать"><i></i><i></i><i></i><i></i></button>
+    <button class="btn-repeat" id="trace-repeat">🔊</button>
+  </div>
+  <div id="trace-canvas" class="trace-canvas"></div>
+  <div class="trace-nav">
+    <button id="trace-prev" class="btn-page">‹</button>
+    <div class="trace-info">
+      <span id="trace-counter" class="trace-counter">1 / 1</span>
+    </div>
+    <button id="trace-next" class="btn-page">›</button>
+  </div>
+</div>
+
 <script src="assets/animals.js"></script>
 <script src="assets/alphabet.js"></script>
 <script src="assets/audio.js"></script>
 <script src="assets/puzzles.js"></script>
+<script src="assets/traces.js"></script>
+<script src="assets/tracing.js"></script>
 <script src="assets/app.js"></script>
 <script>
 if ('serviceWorker' in navigator) {

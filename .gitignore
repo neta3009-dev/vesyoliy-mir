@@ -1,5 +1,20 @@
+# Сырые записи голоса — то, что наговаривается одним файлом и потом
+# режется на клипы snd_*.m4a. В репозитории хранятся только готовые клипы.
 assets/audio/Animals.m4a
 assets/audio/Numbers.m4a
 assets/audio/Forms.m4a
 assets/audio/Alphabet.m4a
 assets/audio/Phrases.m4a
+assets/audio/Животные.m4a
+assets/audio/Буквы.m4a
+assets/audio/Пазлы.m4a
+assets/audio/Правильно и не верно.m4a
+assets/audio/Разделы.m4a
+assets/audio/Буквы-прописи.m4a
+assets/audio/Цифры-прописи.m4a
+assets/audio/Формы-прописи.m4a
+assets/audio/Похвала.m4a
+assets/audio/Два.m4a
+
+# Временные страницы проверки — создаются по ходу работы
+_*.html
