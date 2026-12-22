@@ -2,6 +2,7 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
+  <meta name="game-release" content="23">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="theme-color" content="#ff6b35">
   <meta name="mobile-web-app-capable" content="yes">
@@ -14,7 +15,12 @@
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <link rel="stylesheet" href="assets/styles.css">
+  <link rel="stylesheet" href="assets/styles.css?v=23">
+  <style>
+    #write-select-grid:not(:empty) + #write-load-help { display: none; }
+    #write-load-help { margin: 24px auto; text-align: center; padding: 18px; max-width: 340px; }
+    #write-load-help button { font: inherit; margin-top: 12px; padding: 10px 20px; border: 0; border-radius: 16px; background: #ff6b35; color: white; cursor: pointer; }
+  </style>
 </head>
 <body>
 
@@ -140,6 +146,10 @@
     <div class="game-title">✏️ Пишем</div>
   </div>
   <div id="write-select-grid" class="write-select-grid"></div>
+  <div id="write-load-help" role="status">
+    Прописи не загрузились. Проверь интернет и обнови игру.
+    <br><button type="button" onclick="window.location.reload()">Обновить игру</button>
+  </div>
 </div>
 
 <!-- ═══ PICKER — выбор буквы / цифры / формы ═══ -->
@@ -170,17 +180,17 @@
   </div>
 </div>
 
-<script src="assets/animals.js"></script>
-<script src="assets/alphabet.js"></script>
-<script src="assets/audio.js"></script>
-<script src="assets/puzzles.js"></script>
-<script src="assets/traces.js"></script>
-<script src="assets/tracing.js"></script>
-<script src="assets/app.js"></script>
+<script src="assets/animals.js?v=23"></script>
+<script src="assets/alphabet.js?v=23"></script>
+<script src="assets/audio.js?v=23"></script>
+<script src="assets/puzzles.js?v=23"></script>
+<script src="assets/traces.js?v=23"></script>
+<script src="assets/tracing.js?v=23"></script>
+<script src="assets/app.js?v=23"></script>
 <script>
 if ('serviceWorker' in navigator) {
   try {
-    navigator.serviceWorker.register('./sw.js').catch(function(){});
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(function(){});
     navigator.serviceWorker.addEventListener('message', function(e) {
       if (e.data && e.data.type === 'SW_UPDATED') { window.location.reload(); }
     });

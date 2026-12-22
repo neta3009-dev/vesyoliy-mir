@@ -1,22 +1,21 @@
 /* Service Worker — Весёлый мир */
-var CACHE = 'vesyoliy-mir-v22';
+var CACHE = 'vesyoliy-mir-v23';
 
 /* Ядро: кэшируется при установке обязательно */
 var CORE = [
-  './',
   './index.html',
   './manifest.json',
   './icon-180.png',
   './icon-192.png',
   './icon-512.png',
-  './assets/styles.css',
-  './assets/app.js',
-  './assets/animals.js',
-  './assets/alphabet.js',
-  './assets/audio.js',
-  './assets/puzzles.js',
-  './assets/traces.js',
-  './assets/tracing.js',
+  './assets/styles.css?v=23',
+  './assets/app.js?v=23',
+  './assets/animals.js?v=23',
+  './assets/alphabet.js?v=23',
+  './assets/audio.js?v=23',
+  './assets/puzzles.js?v=23',
+  './assets/traces.js?v=23',
+  './assets/tracing.js?v=23',
   './assets/images/puzzle/%D0%BC%D0%B0%D1%88%D0%B8%D0%BD%D0%BA%D0%B0.png',
   './assets/images/puzzle/%D1%81%D0%B0%D0%BC%D0%BE%D0%BB%D1%91%D1%82.png',
   './assets/images/puzzle/%D0%BF%D0%BE%D0%B5%D0%B7%D0%B4.png',
@@ -209,7 +208,19 @@ self.addEventListener('install', function(e) {
   e.waitUntil(
     caches.open(CACHE).then(function(cache) {
       /* Обязательные файлы — падаем если не загрузились */
-      return cache.addAll(CORE).then(function() {
+      return cache.addAll(CORE.map(function(url) {
+        return new Request(new URL(url, self.registration.scope), { cache: 'reload' });
+      })).then(function() {
+        /* Не активируем новую версию, пока HTML этой же версии не доступен. */
+        return cache.match('./index.html').then(function(resp) {
+          if (!resp) throw new Error('Missing index.html');
+          return resp.text();
+        }).then(function(html) {
+          if (html.indexOf('name="game-release" content="23"') === -1) {
+            throw new Error('Waiting for release 23');
+          }
+        });
+      }).then(function() {
         /* Аудио — каждый файл по отдельности, ошибки игнорируем */
         return Promise.all(AUDIO.map(function(url) {
           return cache.add(url).catch(function() {});
@@ -223,7 +234,7 @@ self.addEventListener('activate', function(e) {
   e.waitUntil(
     caches.keys().then(function(keys) {
       return Promise.all(
-        keys.filter(function(k) { return k !== CACHE; })
+        keys.filter(function(k) { return k.indexOf('vesyoliy-mir-v') === 0 && k !== CACHE; })
             .map(function(k) { return caches.delete(k); })
       );
     }).then(function() { return self.clients.claim(); })
@@ -236,21 +247,39 @@ self.addEventListener('activate', function(e) {
   );
 });
 
-/* Стратегия: сначала кэш, при промахе — сеть + кэшируем ответ */
+/* Страницы: свежая сеть, при отсутствии сети — готовая версия целиком.
+   Параметры ссылок (utm_source и т. п.) не создают отдельные копии HTML. */
 self.addEventListener('fetch', function(e) {
   if (e.request.method !== 'GET') return;
-  e.respondWith(
-    caches.match(e.request).then(function(cached) {
+  var url = new URL(e.request.url);
+  if (url.origin !== self.location.origin ||
+      url.href.indexOf(self.registration.scope) !== 0) return;
+
+  if (e.request.mode === 'navigate') {
+    e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(function(resp) {
+      if (!resp.ok) throw new Error('Navigation unavailable');
+      return resp;
+    }).catch(function() {
+      return caches.open(CACHE).then(function(cache) {
+        return cache.match('./index.html');
+      });
+    }));
+    return;
+  }
+
+  /* Никогда не ищем файлы в кэше другой версии или другой игры. */
+  e.respondWith(caches.open(CACHE).then(function(cache) {
+    return cache.match(e.request).then(function(cached) {
       if (cached) return cached;
       return fetch(e.request).then(function(resp) {
-        if (resp && resp.ok) {
+        if (resp && resp.ok && resp.status === 200) {
           var clone = resp.clone();
-          caches.open(CACHE).then(function(cache) { cache.put(e.request, clone); });
+          e.waitUntil(cache.put(e.request, clone).catch(function() {}));
         }
         return resp;
       }).catch(function() {
         return new Response('', { status: 503, statusText: 'Offline' });
       });
-    })
-  );
+    });
+  }));
 });
