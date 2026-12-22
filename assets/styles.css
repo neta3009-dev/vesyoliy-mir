@@ -1215,3 +1215,41 @@ html, body {
   .btn-grid i      { width: 11px; height: 11px; }
   .picker-grid     { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
 }
+/* ── Обновлённые прописи: три вида письма и фигуры ── */
+.w-cursive { background: linear-gradient(145deg,#b77de9,#8043c2); }
+.write-cursive-icon { display:block; width:86px; height:88px; margin:auto; }
+.write-card-label { padding:0 10px 0 0; overflow-wrap:normal; font-size:clamp(23px,5.6vw,34px); }
+@media (min-width:780px) {
+  .write-select-grid { grid-template-columns:repeat(2,minmax(0,1fr)); max-width:790px; }
+  .write-card-label { padding:0 10px; }
+}
+@media (max-width:380px) {
+  .write-card { gap:8px; min-height:108px; }
+  .write-card-icon { min-width:35%; }
+  .write-card-label { font-size:22px; }
+}
+.trace-svg-copybook { background:#fffef9; }
+.trace-svg-copybook .tr-paper { pointer-events:none; }
+.tr-cell { fill:#fffef9; stroke:#78b1c9; stroke-width:1; }
+.tr-grid-mid { stroke:#b2d8e6; stroke-width:.5; stroke-dasharray:3 2; }
+.tr-rule { stroke:#85b8d0; stroke-width:1; }
+.tr-rule-light { stroke:#bddde8; stroke-width:.65; }
+.tr-slant { stroke:#d4e5e9; stroke-width:.55; }
+.trace-svg-copybook .tr-shadow { stroke:#cad8d8; stroke-width:8.5; }
+.trace-svg-copybook .tr-body { stroke:#f1f5f2; stroke-width:6.5; }
+.trace-svg-copybook .tr-prog { stroke-width:6.5; }
+.trace-svg-cursive .tr-shadow { stroke-width:6; }
+.trace-svg-cursive .tr-body,.trace-svg-cursive .tr-prog { stroke-width:4.5; }
+.trace-svg-copybook .tr-dot-start { stroke-width:1.2; }
+.trace-svg-copybook .tr-hand-dot { stroke-width:1.3; }
+.tr-direction { fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; pointer-events:none; }
+.trace-instruction { flex-shrink:0; color:#745735; text-align:center; font-weight:800; font-size:clamp(15px,3.8vw,22px); line-height:1.2; margin:4px 0 6px; min-height:1.2em; }
+.trace-instruction:empty { display:none; }
+.picker-writing-line { stroke-width:5.5; }
+.picker-card:has(.picker-writing-label) { flex-direction:column; min-height:120px; }
+.picker-writing-label { position:absolute; bottom:4px; right:8px; font-size:16px; font-weight:800; color:#725e4c; }
+.picker-card .picker-shape { max-height:102px; }
+@media(max-width:420px) {
+ #screen-trace .game-title { font-size:clamp(18px,5vw,25px); margin-right:4px; }
+ .trace-nav { padding-top:6px; }
+}

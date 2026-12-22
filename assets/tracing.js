@@ -105,24 +105,32 @@ function trRenderPicker() {
 
   /* у форм в карточке маленький рисунок, у букв и цифр — сам знак */
   var isShapes = (set.id === 'shapes');
+  var usePath = isShapes || set.id === 'cursive' || set.id === 'digits';
   grid.className = 'picker-grid' + (isShapes ? ' picker-grid-wide' : '');
 
   set.items.forEach(function (it, i) {
     var card = document.createElement('div');
     card.className = 'picker-card' + (trIsDone(set.id, i) ? ' picker-done' : '');
 
-    if (isShapes) {
+    if (usePath) {
       var svg = trEl('svg', {
         'class': 'picker-shape',
         viewBox: set.vb,
         preserveAspectRatio: 'xMidYMid meet',
       });
       it.strokes.forEach(function (d) {
-        svg.appendChild(trEl('path', { 'class': 'picker-shape-line', d: d }));
+        svg.appendChild(trEl('path', { 'class': 'picker-shape-line' + (isShapes ? '' : ' picker-writing-line'), d: d }));
       });
       var pl = svg.querySelectorAll('.picker-shape-line');
       for (var k = 0; k < pl.length; k++) pl[k].style.stroke = it.color;
       card.appendChild(svg);
+      if (set.id === 'cursive') {
+        var name = document.createElement('span');
+        name.className = 'picker-writing-label';
+        name.textContent = it.label;
+        card.setAttribute('aria-label', it.heading);
+        card.appendChild(name);
+      }
     } else {
       var ch = document.createElement('span');
       ch.className = 'picker-char';
@@ -247,7 +255,7 @@ function trRender() {
   TR.rect = null;   /* svg пересоздаётся — старая геометрия недействительна */
 
   /* у форм своя, более тонкая обводка — см. .trace-svg-thin */
-  TR.svgClass = 'trace-svg' + (TR.set.id === 'shapes' ? ' trace-svg-thin' : '');
+  TR.svgClass = 'trace-svg' + (TR.set.id === 'shapes' ? ' trace-svg-thin' : ' trace-svg-copybook') + (TR.set.id === 'cursive' ? ' trace-svg-cursive' : '');
 
   var svg = trEl('svg', {
     'class': TR.svgClass,
@@ -277,6 +285,7 @@ function trRender() {
     TR.strokes.push({ d: d, el: prog, len: 0, samples: [], dots: [] });
   });
 
+  if (TR.set.id !== 'shapes') svg.appendChild(trPaper(TR.set.id));
   svg.appendChild(gShadow);
   svg.appendChild(gBody);
   svg.appendChild(gProg);
@@ -328,7 +337,7 @@ function trSample(pathEl, len) {
 function trUpdateChrome() {
   var it = TR.item;
   var pre = TR.set.prefix ? TR.set.prefix + ' ' : '';
-  document.getElementById('trace-title').textContent = pre + it.label;
+  document.getElementById('trace-title').textContent = it.heading || pre + it.label;
   document.getElementById('trace-counter').textContent =
     (TR.idx + 1) + ' / ' + TR.set.items.length;
 }
@@ -339,6 +348,9 @@ function trUpdateChrome() {
 function trStartStroke(i) {
   TR.active   = i;
   TR.progress = 0;
+  TR.strokeFinished = false;
+  TR.drawing = false;
+  trUpdateInstruction();
   trBuildDots(i);
   trStartHand();
 }
@@ -351,7 +363,8 @@ function trBuildDots(i) {
   if (!s || !s.len) return;
   s.dots = [];
 
-  var count = Math.max(2, Math.round(s.len / TR_DOT_GAP));
+  var isShape = TR.set.id === 'shapes';
+  var count = Math.max(1, Math.round(s.len / (isShape ? TR_DOT_GAP : 10)));
   var gap   = s.len / count;
 
   for (var k = 0; k <= count; k++) {
@@ -363,11 +376,19 @@ function trBuildDots(i) {
     var isFirst = (k === 0);
     var dot = trEl('circle', {
       'class': 'tr-dot' + (isFirst ? ' tr-dot-start' : ''),
-      cx: p.x, cy: p.y, r: isFirst ? 5.5 : 3.4,
+      cx: p.x, cy: p.y, r: isShape ? (isFirst ? 5.5 : 3.4) : (isFirst ? 3.8 : 1.65),
     });
     dot.style.fill = TR.item.color;
     TR.gDots.appendChild(dot);
     s.dots.push({ el: dot, l: l });
+  }
+  if (!isShape && s.len > 16) {
+    var p1 = s.el.getPointAtLength(Math.min(9, s.len / 3));
+    var p2 = s.el.getPointAtLength(Math.min(17, s.len * .7));
+    var a = Math.atan2(p2.y - p1.y, p2.x - p1.x), ux = Math.cos(a), uy = Math.sin(a);
+    var tip = trEl('path', { 'class':'tr-direction', d:'M '+(p2.x-ux*5-uy*3)+' '+(p2.y-uy*5+ux*3)+' L '+p2.x+' '+p2.y+' L '+(p2.x-ux*5+uy*3)+' '+(p2.y-uy*5-ux*3) });
+    tip.style.stroke = TR.item.color;
+    TR.gDots.appendChild(tip);
   }
 }
 
@@ -388,7 +409,7 @@ function trPaintDots() {
 
 function trSetProgress(len) {
   var s = TR.strokes[TR.active];
-  if (!s) return;
+  if (!s || TR.strokeFinished) return;
   TR.progress = Math.min(len, s.len);
   s.el.style.strokeDashoffset = (s.len - TR.progress);
   trPaintDots();
@@ -397,6 +418,8 @@ function trSetProgress(len) {
 }
 
 function trFinishStroke() {
+  if (TR.strokeFinished) return;
+  TR.strokeFinished = true;
   var s = TR.strokes[TR.active];
   s.el.style.strokeDashoffset = 0;
   TR.progress = s.len;
@@ -423,6 +446,7 @@ function trFinishStroke() {
 function trFinishItem() {
   TR.done    = true;
   TR.drawing = false;
+  trUpdateInstruction();
   trStopHand();
   trMarkDone(TR.set.id, TR.idx);   /* звёздочка в сетке выбора */
 
@@ -463,15 +487,16 @@ function trFinishItem() {
 function trStartHand() {
   trStopHand();
   var s = TR.strokes[TR.active];
-  if (!s || !s.len) return;
+  if (!s || !s.len || TR.strokeFinished) return;
 
-  var dot = trEl('circle', { 'class': 'tr-hand-dot', cx: 0, cy: 0, r: 7 });
+  var dot = trEl('circle', { 'class': 'tr-hand-dot', cx: 0, cy: 0, r: TR.set.id === 'shapes' ? 7 : 4.5 });
   dot.style.fill = TR.item.color;
   TR.gHand.appendChild(dot);
 
   var start = Date.now();
   var speed = 70;                       /* единиц viewBox в секунду */
-  var cycle = (s.len / speed) * 1000 + 700;  /* пауза перед повтором */
+  var from = TR.progress;
+  var cycle = ((s.len - from) / speed) * 1000 + 700;  /* пауза перед повтором */
 
   function frame() {
     if (TR.done || TR.drawing) return;
@@ -479,7 +504,7 @@ function trStartHand() {
     if (!s2) return;
 
     var t = (Date.now() - start) % cycle;
-    var l = Math.min(s2.len, (t / 1000) * speed);
+    var l = Math.min(s2.len, from + (t / 1000) * speed);
     /* берём готовый сэмпл: getPointAtLength каждый кадр телефон не тянет */
     var p = s2.samples[Math.min(s2.samples.length - 1, Math.round(l / TR_STEP))];
     if (p) {
@@ -561,18 +586,26 @@ function trBindInput(svg) {
   }
 
   function down(e) {
-    if (TR.done) return;
+    if (TR.done || TR.strokeFinished || svg !== TR.svg) return;
     if (e.preventDefault) e.preventDefault();
     /* Касание — единственный момент, когда iOS разрешает «разбудить»
        звук. Обводка закончится похвалой и следующим заданием, а они
        играют уже из таймера, поэтому будим их заранее, сейчас. */
     trUnlockNextSounds();
-    TR.drawing = true;
     pending = null; scheduled = false;
     TR.rect = svg.getBoundingClientRect();  /* обновляем на каждое касание:
                                                поворот экрана не собьёт */
+    var p = trEventPoint(e);
+    var stroke = TR.strokes[TR.active];
+    if (!p || !stroke) return;
+    if (TR.set.id !== 'shapes') {
+      var start = stroke.el.getPointAtLength(TR.progress);
+      var distance = Math.sqrt(Math.pow(start.x-p.x,2) + Math.pow(start.y-p.y,2));
+      if (distance > trTolerance()) { trPulseStart(); return; }
+    }
+    TR.drawing = true;
     trStopHand();
-    trMoveTo(trEventPoint(e), true);
+    trMoveTo(p, true);
   }
   function move(e) {
     if (!TR.drawing || TR.done) return;
@@ -584,9 +617,10 @@ function trBindInput(svg) {
     if (raf) raf(flush); else setTimeout(flush, 16);
   }
   function up() {
+    flush();
     TR.drawing = false;
     /* не довёл штрих — снова показываем подсказку */
-    if (!TR.done) trStartHand();
+    if (!TR.done && !TR.strokeFinished) trStartHand();
   }
 
   if (window.PointerEvent) {
@@ -611,7 +645,7 @@ function trBindInput(svg) {
 
 /* Главная механика: продвигаем прогресс к пальцу */
 function trMoveTo(p, isStart) {
-  if (!p) return;
+  if (!p || TR.strokeFinished) return;
   var s = TR.strokes[TR.active];
   if (!s || !s.samples.length) return;
 
@@ -620,7 +654,7 @@ function trMoveTo(p, isStart) {
   /* Ищем только вперёд от текущего прогресса — нельзя
      срезать угол или перескочить на другой конец буквы */
   var i0 = Math.max(0, Math.floor(TR.progress / TR_STEP));
-  var i1 = Math.min(samples.length - 1, i0 + Math.ceil(TR_LOOKAHEAD / TR_STEP));
+  var i1 = Math.min(samples.length - 1, i0 + Math.ceil((TR.set.id === 'shapes' ? TR_LOOKAHEAD : 16) / TR_STEP));
 
   var best = -1, bestD = Infinity;
   for (var i = i0; i <= i1; i++) {
@@ -632,7 +666,7 @@ function trMoveTo(p, isStart) {
 
   if (best < 0) return;
 
-  if (Math.sqrt(bestD) > TR_TOL) {
+  if (Math.sqrt(bestD) > trTolerance()) {
     /* Палец мимо. На первом касании подсказываем, откуда начинать */
     if (isStart && TR.progress === 0) trPulseStart();
     return;
@@ -697,7 +731,8 @@ function initWriteSelect() {
 
   var cards = [
     { id: 'digits',  icon: '123', text: 'Цифры', cls: 'w-digits', textIcon: true  },
-    { id: 'letters', icon: 'АБВ', text: 'Буквы', cls: 'w-letters', textIcon: true },
+    { id: 'letters', icon: 'АБВ', text: 'Печатные буквы', cls: 'w-letters', textIcon: true },
+    { id: 'cursive', icon: 'Аа', text: 'Письменные буквы', cls: 'w-cursive', textIcon: true },
     { id: 'shapes',  icon: '⭐',  text: 'Формы', cls: 'w-shapes', textIcon: false },
   ];
 
@@ -706,7 +741,13 @@ function initWriteSelect() {
     card.className = 'write-card ' + c.cls;
     var icon = document.createElement('span');
     icon.className = 'write-card-icon' + (c.textIcon ? ' write-card-icon-text' : '');
-    icon.textContent = c.icon;
+    if (c.id === 'cursive') {
+      var sample = trEl('svg', {viewBox:'0 0 150 160', 'aria-hidden':'true', 'class':'write-cursive-icon'});
+      TRACE_SETS.cursive.items[0].strokes.forEach(function (d) {
+        sample.appendChild(trEl('path',{d:d, fill:'none', stroke:'white', 'stroke-width':7, 'stroke-linecap':'round','stroke-linejoin':'round'}));
+      });
+      icon.appendChild(sample);
+    } else icon.textContent = c.icon;
     var label = document.createElement('span');
     label.className = 'write-card-label';
     label.textContent = c.text;
@@ -719,4 +760,38 @@ function initWriteSelect() {
     });
     grid.appendChild(card);
   });
+}
+/* Подложка не участвует в касаниях и проверке штрихов. */
+function trPaper(mode) {
+  var group = trEl('g', {'class':'tr-paper', 'aria-hidden':'true'});
+  function line(x1,y1,x2,y2,cls) {
+    group.appendChild(trEl('line',{x1:x1,y1:y1,x2:x2,y2:y2,'class':cls}));
+  }
+  if (mode === 'digits') {
+    group.appendChild(trEl('rect',{x:18,y:18,width:104,height:104,'class':'tr-cell'}));
+    line(70,18,70,122,'tr-grid-mid');
+    line(18,70,122,70,'tr-grid-mid');
+  } else if (mode === 'cursive') {
+    [24,68,115,154].forEach(function(y){
+      line(5,y,145,y,y===68 || y===115?'tr-rule':'tr-rule-light');
+    });
+    for (var x=-20;x<150;x+=30) line(x+41,5,x,155,'tr-slant');
+  } else {
+    line(9,20,91,20,'tr-rule-light');
+    line(9,70,91,70,'tr-grid-mid');
+    line(9,120,91,120,'tr-rule');
+  }
+  return group;
+}
+function trTolerance() {
+  if (TR.set.id === 'shapes') return TR_TOL;
+  if (TR.set.id === 'cursive') return 9;
+  return 13;
+}
+function trUpdateInstruction() {
+  var info = document.getElementById('trace-instruction');
+  if (!info) return;
+  if (TR.done) { info.textContent = 'Молодец! ⭐'; return; }
+  if (TR.set.id === 'shapes') { info.textContent = ''; return; }
+  info.textContent = 'Веди от точки по стрелке · ' + (TR.active + 1) + ' / ' + TR.strokes.length;
 }
