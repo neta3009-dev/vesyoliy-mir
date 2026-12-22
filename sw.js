@@ -1,5 +1,5 @@
 /* Service Worker — Весёлый мир */
-var CACHE = 'vesyoliy-mir-v21';
+var CACHE = 'vesyoliy-mir-v22';
 
 /* Ядро: кэшируется при установке обязательно */
 var CORE = [
