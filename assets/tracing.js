@@ -255,7 +255,7 @@ function trRender() {
   TR.rect = null;   /* svg пересоздаётся — старая геометрия недействительна */
 
   /* у форм своя, более тонкая обводка — см. .trace-svg-thin */
-  TR.svgClass = 'trace-svg' + (TR.set.id === 'shapes' ? ' trace-svg-thin' : ' trace-svg-copybook') + (TR.set.id === 'cursive' ? ' trace-svg-cursive' : '');
+  TR.svgClass = 'trace-svg' + (TR.set.id === 'shapes' ? ' trace-svg-thin' : ' trace-svg-copybook') + (TR.set.id === 'cursive' ? ' trace-svg-cursive' : '') + (TR.set.id === 'digits' ? ' trace-svg-digits' : '');
 
   var svg = trEl('svg', {
     'class': TR.svgClass,
@@ -767,11 +767,7 @@ function trPaper(mode) {
   function line(x1,y1,x2,y2,cls) {
     group.appendChild(trEl('line',{x1:x1,y1:y1,x2:x2,y2:y2,'class':cls}));
   }
-  if (mode === 'digits') {
-    group.appendChild(trEl('rect',{x:18,y:18,width:104,height:104,'class':'tr-cell'}));
-    line(70,18,70,122,'tr-grid-mid');
-    line(18,70,122,70,'tr-grid-mid');
-  } else if (mode === 'cursive') {
+  if (mode === 'cursive') {
     [24,68,115,154].forEach(function(y){
       line(5,y,145,y,y===68 || y===115?'tr-rule':'tr-rule-light');
     });

@@ -315,7 +315,9 @@ qsa('.btn-back', function (btn) {
     tapSound();
     /* Вложенные экраны возвращают на свой экран выбора, остальные — в меню */
     var back = 'screen-menu';
+    if (btn.id === 'puzzle-select-back' && PZ_LEVEL !== null) { pzShowLevels(); return; }
     if (btn.id === 'puzzle-play-back') back = 'screen-puzzles';
+    if (btn.id === 'silhouette-back') { back = 'screen-puzzles'; spLeave(); }
     if (btn.id === 'trace-back')     { back = 'screen-write'; trLeave(); }
     if (btn.id === 'picker-back')      back = 'screen-write';
     showScreen(back);
@@ -329,7 +331,10 @@ document.getElementById('trace-repeat').addEventListener('click', trRepeat);
 document.getElementById('trace-grid').addEventListener('click', trOpenPicker);
 
 /* ── Инициализация экрана выбора пазла ── */
-function initPuzzleSelect() {
+function initPuzzleSelect() { pzShowLevels(); }
+
+/* Исходные лёгкие пазлы, без изменений. */
+function renderClassicPuzzleChoices() {
   var grid = document.getElementById('puzzle-select-grid');
   grid.innerHTML = '';
   PUZZLES.forEach(function(p) {
