@@ -1,5 +1,5 @@
 /* Service Worker — Весёлый мир */
-var CACHE = 'vesyoliy-mir-v23';
+var CACHE = 'vesyoliy-mir-v24';
 
 /* Ядро: кэшируется при установке обязательно */
 var CORE = [
@@ -8,14 +8,22 @@ var CORE = [
   './icon-180.png',
   './icon-192.png',
   './icon-512.png',
-  './assets/styles.css?v=23',
-  './assets/app.js?v=23',
-  './assets/animals.js?v=23',
-  './assets/alphabet.js?v=23',
-  './assets/audio.js?v=23',
-  './assets/puzzles.js?v=23',
-  './assets/traces.js?v=23',
-  './assets/tracing.js?v=23',
+  './assets/styles.css?v=24',
+  './assets/app.js?v=24',
+  './assets/animals.js?v=24',
+  './assets/alphabet.js?v=24',
+  './assets/audio.js?v=24',
+  './assets/puzzles.js?v=24',
+  './assets/silhouette-data.js?v=24',
+  './assets/silhouette.js?v=24',
+  './assets/puzzle-silhouette-fox.webp',
+  './assets/puzzle-silhouette-turtle.webp',
+  './assets/puzzle-silhouette-lion.webp',
+  './assets/puzzle-silhouette-elephant.webp',
+  './assets/puzzle-silhouette-dragon.webp',
+  './assets/puzzle-silhouette-penguin.webp',
+  './assets/traces.js?v=24',
+  './assets/tracing.js?v=24',
   './assets/images/puzzle/%D0%BC%D0%B0%D1%88%D0%B8%D0%BD%D0%BA%D0%B0.png',
   './assets/images/puzzle/%D1%81%D0%B0%D0%BC%D0%BE%D0%BB%D1%91%D1%82.png',
   './assets/images/puzzle/%D0%BF%D0%BE%D0%B5%D0%B7%D0%B4.png',
@@ -216,8 +224,8 @@ self.addEventListener('install', function(e) {
           if (!resp) throw new Error('Missing index.html');
           return resp.text();
         }).then(function(html) {
-          if (html.indexOf('name="game-release" content="23"') === -1) {
-            throw new Error('Waiting for release 23');
+          if (html.indexOf('name="game-release" content="24"') === -1) {
+            throw new Error('Waiting for release 24');
           }
         });
       }).then(function() {
