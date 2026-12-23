@@ -303,6 +303,7 @@ function trRender() {
     /* След пальца прячем целиком: dashoffset = длина */
     s.el.style.strokeDasharray  = len + ' ' + len;
     s.el.style.strokeDashoffset = len;
+    if (TR.set.id === 'digits') s.el.style.visibility = 'hidden';
   });
 
   TR.gDots = gDots;
@@ -363,6 +364,31 @@ function trBuildDots(i) {
   if (!s || !s.len) return;
   s.dots = [];
 
+  if (TR.set.id === 'digits') {
+    // All arrow tangents and hit-testing use the very same visible SVG path.
+    var p0 = s.el.getPointAtLength(0);
+    var start = trEl('circle', {'class':'tr-dot tr-dot-start', cx:p0.x, cy:p0.y, r:4.7});
+    start.style.fill = TR.item.color;
+    TR.gDots.appendChild(start);
+    s.dots.push({el:start,l:0});
+    var markerPoints=[p0], positions=[];
+    if (s.len>20) positions.push(12);
+    for (var at=44; at<s.len-9; at+=32) positions.push(at);
+    if (!positions.length) positions.push(s.len*.6);
+    positions.forEach(function(at,j){
+      var pt=s.el.getPointAtLength(at);
+      if (j>0 && markerPoints.some(function(p){return Math.hypot(p.x-pt.x,p.y-pt.y)<12;})) return;
+      markerPoints.push(pt);
+      var before=s.el.getPointAtLength(Math.max(0,at-2)),after=s.el.getPointAtLength(Math.min(s.len,at+2));
+      var angle=Math.atan2(after.y-before.y,after.x-before.x)*180/Math.PI;
+      var arrow=trEl('path',{'class':'tr-dot tr-digit-arrow', d:'M -3.4 -3.2 L 2.5 0 L -3.4 3.2',
+        fill:'none',stroke:TR.item.color,'stroke-width':2.4,'stroke-linecap':'round','stroke-linejoin':'round',
+        transform:'translate('+pt.x+' '+pt.y+') rotate('+angle+')','data-length':at});
+      TR.gDots.appendChild(arrow);
+      s.dots.push({el:arrow,l:at});
+    });
+    return;
+  }
   var isShape = TR.set.id === 'shapes';
   var count = Math.max(1, Math.round(s.len / (isShape ? TR_DOT_GAP : 10)));
   var gap   = s.len / count;
@@ -401,7 +427,8 @@ function trPaintDots() {
   if (!s) return;
   var i = TR.dotIdx;
   while (i < s.dots.length && s.dots[i].l <= TR.progress + 1) {
-    s.dots[i].el.setAttribute('class', 'tr-dot tr-dot-done');
+    if (TR.set.id === 'digits') s.dots[i].el.classList.add('tr-dot-done');
+    else s.dots[i].el.setAttribute('class', 'tr-dot tr-dot-done');
     i++;
   }
   TR.dotIdx = i;
@@ -412,6 +439,7 @@ function trSetProgress(len) {
   if (!s || TR.strokeFinished) return;
   TR.progress = Math.min(len, s.len);
   s.el.style.strokeDashoffset = (s.len - TR.progress);
+  if (TR.set.id === 'digits') s.el.style.visibility = TR.progress>0?'visible':'hidden';
   trPaintDots();
 
   if (TR.progress >= s.len - TR_SNAP_END) trFinishStroke();
@@ -422,6 +450,7 @@ function trFinishStroke() {
   TR.strokeFinished = true;
   var s = TR.strokes[TR.active];
   s.el.style.strokeDashoffset = 0;
+  if (TR.set.id === 'digits') s.el.style.visibility = 'visible';
   TR.progress = s.len;
   trClear(TR.gDots);
   trStopHand();
@@ -576,13 +605,18 @@ function trBindInput(svg) {
   /* Палец сыплет событиями чаще, чем экран успевает перерисоваться.
      Копим последнюю точку и обрабатываем раз в кадр — иначе телефон
      захлёбывается на длинных штрихах. */
-  var pending = null, scheduled = false;
+  var pending = null, scheduled = false, lastDigitPoint = null;
 
   function flush() {
     scheduled = false;
     if (!TR.drawing || TR.done || !pending) return;
     var p = pending; pending = null;
-    trMoveTo(p, false);
+    if (TR.set.id === 'digits' && lastDigitPoint && p) {
+      var from=lastDigitPoint, distance=Math.hypot(p.x-from.x,p.y-from.y), parts=Math.max(1,Math.ceil(distance/7)), active=TR.active;
+      for(var k=1;k<=parts && TR.drawing && !TR.done && !TR.strokeFinished && TR.active===active;k++)
+        trMoveTo({x:from.x+(p.x-from.x)*k/parts,y:from.y+(p.y-from.y)*k/parts},false);
+      lastDigitPoint=p;
+    } else trMoveTo(p, false);
   }
 
   function down(e) {
@@ -598,6 +632,7 @@ function trBindInput(svg) {
     var p = trEventPoint(e);
     var stroke = TR.strokes[TR.active];
     if (!p || !stroke) return;
+    if (TR.set.id === 'digits') lastDigitPoint=p;
     if (TR.set.id !== 'shapes') {
       var start = stroke.el.getPointAtLength(TR.progress);
       var distance = Math.sqrt(Math.pow(start.x-p.x,2) + Math.pow(start.y-p.y,2));
@@ -782,6 +817,7 @@ function trPaper(mode) {
 function trTolerance() {
   if (TR.set.id === 'shapes') return TR_TOL;
   if (TR.set.id === 'cursive') return 9;
+  if (TR.set.id === 'digits') return 16;
   return 13;
 }
 function trUpdateInstruction() {
